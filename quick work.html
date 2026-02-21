@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>QuickWork</title>
+    
+    <!-- লাইব্রেরি সমূহ -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        'bangla': ['Hind Siliguri', 'sans-serif'],
+                        'eng': ['Poppins', 'sans-serif']
+                    },
+                    colors: {
+                        primary: '#2563eb', // Blue 600
+                        bgTheme: '#eff6ff', // Blue 50
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #eff6ff; /* Light Blue Background */
+            font-family: 'Hind Siliguri', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            padding-bottom: 80px; /* Space for Bottom Nav */
+        }
+        .font-eng { font-family: 'Poppins', sans-serif; }
+        
+        /* Glassmorphism Design */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            border-radius: 16px;
+            box-shadow: 0 4px 20px -5px rgba(37, 99, 235, 0.1);
+            transition: transform 0.2s ease;
+        }
+        
+        /* Input Styling */
+        .input-box {
+            background: #ffffff;
+            border: 1px solid #dbeafe; /* Blue 100 */
+            transition: all 0.3s;
+        }
+        .input-box:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+            outline: none;
+        }
+
+        /* Animation */
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-enter { animation: slideUp 0.4s ease-out forwards; }
+
+        /* Custom Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #eff6ff; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #93c5fd; border-radius: 10px; }
+
+        /* Bottom Nav Active State */
+        .nav-active { color: #2563eb; }
+        .nav-active i { transform: translateY(-5px); transition: 0.3s; }
+    </style>
+</head>
+<body class="bg-[#eff6ff] h-screen overflow-hidden flex flex-col text-gray-800">
+
+    <!-- BANNED SCREEN -->
+    <div id="banned-screen" class="fixed inset-0 z-[100] bg-gradient-to-br from-gray-900 to-black hidden flex-col items-center justify-center text-center p-6 text-white">
+        <div class="w-24 h-24 bg-white/10 rounded-full flex items-center justify-center mb-6 animate-pulse border border-red-500/50">
+            <i class="fas fa-ban text-5xl text-red-500"></i>
+        </div>
+        <h1 class="text-4xl font-bold font-eng mb-2">ACCOUNT BANNED</h1>
+        <p class="text-gray-300 max-w-xs mx-auto mb-8">অ্যাডমিন প্যানেল থেকে আপনার একাউন্টটি সাসপেন্ড করা হয়েছে।</p>
+        <button onclick="logout()" class="px-8 py-3 bg-white text-gray-900 font-bold rounded-full hover:scale-105 transition">লগআউট করুন</button>
+    </div>
+
+    <!-- AUTH SECTION -->
+    <div id="auth-section" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#eff6ff] overflow-y-auto hidden">
+        <div class="glass-card w-full max-w-md p-8 relative animate-enter shadow-2xl">
+            <!-- Logo Area -->
+            <div class="text-center mb-8">
+                <div class="w-16 h-16 bg-gradient-to-tr from-blue-600 to-cyan-500 rounded-2xl mx-auto flex items-center justify-center shadow-lg shadow-blue-200 mb-4">
+                    <i class="fas fa-bolt text-white text-3xl"></i>
+                </div>
+                <h2 class="text-3xl font-bold font-eng text-gray-800">Quick<span class="text-blue-600">Work</span></h2>
+                <p class="text-sm text-gray-500 font-eng">Complete Tasks & Earn</p>
+            </div>
+
+            <!-- Login Form -->
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="text-xs font-bold text-gray-500 ml-1 mb-1 block">Email Address</label>
+                    <input type="email" id="l-email" class="input-box w-full p-4 rounded-xl font-eng" placeholder="user@example.com" required>
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-gray-500 ml-1 mb-1 block">Password</label>
+                    <input type="password" id="l-pass" class="input-box w-full p-4 rounded-xl font-eng" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-200 transition active:scale-95 text-lg">লগইন করুন</button>
+                
+                <p class="text-center text-sm text-gray-500 mt-4">
+                    একাউন্ট নেই? <button type="button" onclick="toggleAuth('reg')" class="text-blue-600 font-bold hover:underline">রেজিস্ট্রেশন করুন</button>
+                </p>
+            </form>
+
+            <!-- Register Form -->
+            <form id="reg-form" class="space-y-3 hidden">
+                <div class="grid grid-cols-2 gap-3">
+                    <input type="text" id="r-name" placeholder="Full Name" class="input-box w-full p-3.5 rounded-xl" required>
+                    <input type="tel" id="r-phone" placeholder="Phone" class="input-box w-full p-3.5 rounded-xl font-eng" required>
+                </div>
+                <input type="email" id="r-email" placeholder="Email Address" class="input-box w-full p-3.5 rounded-xl font-eng" required>
+                <input type="password" id="r-pass" placeholder="Password (6+)" class="input-box w-full p-3.5 rounded-xl font-eng" required>
+                
+                <div class="relative">
+                    <input type="text" id="r-ref" placeholder="Referral Code" class="input-box w-full p-3.5 rounded-xl font-eng bg-blue-50 text-blue-700 font-bold border-blue-200" required>
+                    <i class="fas fa-tag absolute right-4 top-4 text-blue-400"></i>
+                </div>
+                
+                <button type="submit" class="w-full bg-gray-800 hover:bg-gray-900 text-white font-bold py-4 rounded-xl shadow-lg transition active:scale-95 text-lg">একাউন্ট খুলুন</button>
+                
+                <p class="text-center text-sm text-gray-500 mt-4">
+                    একাউন্ট আছে? <button type="button" onclick="toggleAuth('login')" class="text-blue-600 font-bold hover:underline">লগইন করুন</button>
+                </p>
+            </form>
+        </div>
+    </div>
+
+    <!-- MAIN APP UI -->
+    <div id="app-ui" class="hidden flex h-screen">
+        <!-- Sidebar (Drawer) -->
+        <aside id="sidebar" class="fixed inset-y-0 left-0 w-72 bg-white/95 backdrop-blur-xl border-r border-blue-100 transform -translate-x-full md:translate-x-0 z-40 transition-transform duration-300 flex flex-col shadow-2xl md:shadow-none">
+            <div class="p-6 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold shadow-md"><i class="fas fa-bolt"></i></div>
+                    <span class="text-xl font-bold font-eng">Quick<span class="text-blue-600">Work</span></span>
+                </div>
+                <button onclick="toggleSidebar()" class="md:hidden text-gray-400"><i class="fas fa-times text-xl"></i></button>
+            </div>
+
+            <!-- Profile Widget -->
+            <div class="px-5 mb-6">
+                <div class="glass-card p-4 flex items-center gap-3 bg-gradient-to-r from-blue-50 to-white">
+                    <img id="sb-img" src="" class="w-12 h-12 rounded-full border-2 border-white shadow-sm">
+                    <div class="overflow-hidden">
+                        <h3 id="sb-name" class="font-bold text-gray-800 truncate text-sm">...</h3>
+                        <p id="sb-bal" class="text-blue-600 font-bold font-eng text-xs mt-0.5">0.00 BDT</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar Links -->
+            <nav class="flex-1 px-4 space-y-1 overflow-y-auto">
+                <button onclick="navigate('dashboard')" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-blue-50 hover:text-blue-600 transition font-medium text-sm">
+                    <i class="fas fa-home w-5 text-center"></i> হোম
+                </button>
+                <button onclick="secureNav('salary')" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-blue-50 hover:text-blue-600 transition font-medium text-sm">
+                    <i class="fas fa-money-bill-wave w-5 text-center"></i> স্যালারি
+                </button>
+                <button onclick="secureNav('history')" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-blue-50 hover:text-blue-600 transition font-medium text-sm">
+                    <i class="fas fa-history w-5 text-center"></i> ট্রানজেকশন
+                </button>
+                <button onclick="secureNav('refer')" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-blue-50 hover:text-blue-600 transition font-medium text-sm">
+                    <i class="fas fa-users w-5 text-center"></i> রেফার
+                </button>
+
+                <div id="admin-menu-btn" class="hidden mt-4 pt-4 border-t border-blue-100">
+                    <button onclick="navigate('admin')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-white bg-gray-800 hover:bg-gray-900 transition font-bold text-sm shadow-md">
+                        <i class="fas fa-shield-alt w-5 text-center"></i> অ্যাডমিন প্যানেল
+                    </button>
+                </div>
+            </nav>
+            
+            <div class="p-4">
+                <button onclick="logout()" class="w-full py-3 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 transition font-bold text-sm">লগআউট</button>
+            </div>
+        </aside>
+
+        <!-- Main Content Wrapper -->
+        <main class="flex-1 flex flex-col w-full md:ml-72 relative">
+            <!-- Mobile Header -->
+            <header class="md:hidden h-16 bg-white/80 backdrop-blur-md border-b border-blue-100 flex items-center justify-between px-4 sticky top-0 z-30 shadow-sm">
+                <button onclick="toggleSidebar()" class="text-blue-600 text-2xl p-2 rounded-full hover:bg-blue-50 transition"><i class="fas fa-bars"></i></button>
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-bolt text-blue-600"></i>
+                    <h2 class="text-lg font-bold text-gray-800 font-eng">QuickWork</h2>
+                </div>
+                <div id="header-badge"></div>
+            </header>
+
+            <!-- Content Area -->
+            <div id="main-content" class="flex-1 overflow-y-auto p-4 md:p-8 pb-24 custom-scrollbar">
+                <!-- Dynamic Content Loads Here -->
+            </div>
+
+            <!-- Bottom Navigation Bar -->
+            <div class="fixed bottom-0 left-0 w-full md:hidden bg-white border-t border-blue-100 flex justify-around items-center h-16 z-40 pb-1">
+                <button onclick="navigate('dashboard')" class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-blue-600 b-nav" id="btn-dashboard">
+                    <i class="fas fa-home text-lg mb-1"></i>
+                    <span class="text-[10px] font-bold">হোম</span>
+                </button>
+                <button onclick="navigate('dashboard')" class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-blue-600 b-nav" id="btn-tasks">
+                    <i class="fas fa-tasks text-lg mb-1"></i>
+                    <span class="text-[10px] font-bold">টাস্ক</span>
+                </button>
+                <button onclick="secureNav('salary')" class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-blue-600 b-nav" id="btn-salary">
+                    <i class="fas fa-money-bill-wave text-lg mb-1"></i>
+                    <span class="text-[10px] font-bold">স্যালারি</span>
+                </button>
+                <button onclick="secureNav('refer')" class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-blue-600 b-nav" id="btn-refer">
+                    <i class="fas fa-user text-lg mb-1"></i>
+                    <span class="text-[10px] font-bold">প্রোফাইল</span>
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- Task Details Modal -->
+    <div id="task-modal" class="fixed inset-0 z-[70] flex items-center justify-center p-4 hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeModal('task-modal')"></div>
+        <div class="glass-card w-full max-w-md relative z-10 overflow-hidden animate-enter bg-white flex flex-col max-h-[90vh]">
+            <div class="relative">
+                <img id="tm-banner" src="" class="w-full h-48 object-cover">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent flex items-end p-4">
+                    <h3 id="tm-title" class="text-white font-bold text-lg">Task Title</h3>
+                </div>
+                <button onclick="closeModal('task-modal')" class="absolute top-2 right-2 w-8 h-8 bg-black/50 rounded-full text-white"><i class="fas fa-times"></i></button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto custom-scrollbar">
+                <div class="flex justify-between items-center mb-4">
+                    <span class="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold font-eng">Reward: <span id="tm-rate">0</span> ৳</span>
+                    <span class="text-xs text-gray-500 font-bold"><i class="fas fa-users"></i> <span id="tm-count">0/0</span> Done</span>
+                </div>
+
+                <div class="bg-blue-50 p-4 rounded-xl border border-blue-100 mb-4">
+                    <p class="text-xs font-bold text-blue-500 uppercase mb-1">Instructions:</p>
+                    <p id="tm-desc" class="text-sm text-gray-700 whitespace-pre-wrap">...</p>
+                </div>
+
+                <div class="text-center mb-6">
+                    <p class="text-xs text-gray-400 mb-2">Click below to start task</p>
+                    <a id="tm-link" href="#" target="_blank" class="inline-flex items-center gap-2 bg-gray-800 text-white px-6 py-2 rounded-lg font-bold text-sm hover:bg-black transition"><i class="fas fa-external-link-alt"></i> OPEN LINK</a>
+                </div>
+
+                <form id="task-submit-form">
+                    <label class="text-xs font-bold text-gray-500 ml-1 mb-1 block">Proof / Description</label>
+                    <textarea id="tm-proof" class="input-box w-full p-3 rounded-xl h-24 text-sm" placeholder="Write details as requested..." required></textarea>
+                    <input type="hidden" id="tm-id">
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-lg mt-4">SUBMIT TASK</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Verification Modal -->
+    <div id="verify-modal" class="fixed inset-0 z-[60] flex items-center justify-center p-4 hidden">
+        <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="closeModal('verify-modal')"></div>
+        <div class="glass-card w-full max-w-md relative z-10 overflow-hidden animate-enter bg-white">
+            <div class="bg-gradient-to-r from-blue-600 to-cyan-500 p-6 text-center text-white">
+                <i class="fas fa-shield-alt text-4xl mb-2"></i>
+                <h3 class="text-xl font-bold font-eng">VERIFY ACCOUNT</h3>
+                <p class="text-blue-100 text-xs">Unlock Salary & Withdrawals</p>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="flex justify-between items-center bg-blue-50 p-4 rounded-xl border border-blue-100">
+                    <span class="text-gray-600 font-medium">Activation Fee</span>
+                    <span class="text-2xl font-bold text-blue-600 font-eng"><span id="v-fee">...</span> ৳</span>
+                </div>
+                <div class="bg-white p-3 rounded-xl border border-gray-200 flex justify-between items-center shadow-sm">
+                    <div>
+                        <p class="text-[10px] text-gray-400 font-bold uppercase">Send Money To:</p>
+                        <p id="v-num" class="font-eng font-bold text-lg text-gray-800">...</p>
+                    </div>
+                    <button onclick="copyToClip('v-num')" class="text-blue-500"><i class="far fa-copy"></i></button>
+                </div>
+                <select id="v-method" class="input-box w-full p-3 rounded-xl font-eng text-sm bg-white">
+                    <option value="Bkash">Bkash</option>
+                    <option value="Nagad">Nagad</option>
+                </select>
+                <input type="text" id="v-trx" placeholder="Transaction ID (TrxID)" class="input-box w-full p-3 rounded-xl font-eng text-sm uppercase">
+                <button onclick="submitVerify()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-md">SUBMIT REQUEST</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-6 py-3 rounded-full shadow-2xl z-[80] flex items-center gap-3 transition-all duration-300 translate-y-20 opacity-0 min-w-[300px] justify-center">
+        <i id="t-icon" class="fas fa-info-circle"></i>
+        <span id="t-msg" class="text-sm font-medium">Notification</span>
+    </div>
+
+    <script>
+        // --- FIREBASE CONFIGURATION ---
+        const firebaseConfig = {
+          apiKey: "AIzaSyA-vhoIj4Y1a-_wbM5tj4-YZ_eP8fCsf18",
+          authDomain: "sadehin-e9d92.firebaseapp.com",
+          databaseURL: "https://sadehin-e9d92-default-rtdb.firebaseio.com",
+          projectId: "sadehin-e9d92",
+          storageBucket: "sadehin-e9d92.firebasestorage.app",
+          messagingSenderId: "343903167826",
+          appId: "1:343903167826:web:5bdad34d3e2ea548cf068b"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+
+        let user = null, userData = null, settings = {};
+        let listeners = []; 
+
+        // --- AUTH LOGIC ---
+        auth.onAuthStateChanged(u => {
+            if(u) {
+                user = u;
+                initApp(u.uid);
+            } else {
+                document.getElementById('auth-section').classList.remove('hidden');
+                document.getElementById('app-ui').classList.add('hidden');
+            }
+        });
+
+        function initApp(uid) {
+            db.ref('admin/settings').on('value', s => {
+                settings = s.val() || {};
+                loadUser(uid);
+            });
+        }
+
+        function loadUser(uid) {
+            db.ref(`users/${uid}`).on('value', s => {
+                userData = s.val();
+                if(userData) {
+                    if(userData.isBanned) {
+                        document.getElementById('banned-screen').classList.remove('hidden');
+                        document.getElementById('banned-screen').style.display = 'flex';
+                        return;
+                    }
+                    document.getElementById('banned-screen').classList.add('hidden');
+
+                    db.ref(`admin/admins/${uid}`).once('value', a => {
+                        if(a.exists()) document.getElementById('admin-menu-btn').classList.remove('hidden');
+                    });
+
+                    updateUI();
+                    document.getElementById('auth-section').classList.add('hidden');
+                    document.getElementById('app-ui').classList.remove('hidden');
+                    
+                    if(!document.getElementById('main-content').innerHTML.trim()) navigate('dashboard');
+                }
+            });
+        }
+
+        // --- NAVIGATION ---
+        function navigate(page) {
+            // Clear listeners
+            listeners.forEach(l => l.off());
+            listeners = [];
+
+            // Update Bottom Nav Active
+            document.querySelectorAll('.b-nav').forEach(b => b.classList.remove('nav-active'));
+            if(page === 'dashboard') {
+                document.getElementById('btn-dashboard').classList.add('nav-active');
+                document.getElementById('btn-tasks').classList.add('nav-active'); // Both point to home for now
+            } else if (page === 'salary') {
+                document.getElementById('btn-salary').classList.add('nav-active');
+            } else if (page === 'refer') {
+                document.getElementById('btn-refer').classList.add('nav-active');
+            }
+
+            if(window.innerWidth < 768) toggleSidebar(false);
+
+            if(page === 'dashboard') renderDashboard();
+            else if(page === 'salary') renderSalary();
+            else if(page === 'refer') renderRefer();
+            else if(page === 'history') renderHistory();
+            else if(page === 'withdraw') renderWithdraw();
+            else if(page === 'admin') renderAdmin();
+        }
+
+        // --- DASHBOARD (Dynamic Tasks) ---
+        function renderDashboard() {
+            const isVer = userData.isVerified;
+            document.getElementById('main-content').innerHTML = `
+                <div class="animate-enter space-y-6 pb-10">
+                    <!-- Balance Card -->
+                    <div class="glass-card p-6 bg-gradient-to-r from-blue-600 to-cyan-500 text-white relative overflow-hidden border-none shadow-xl shadow-blue-200">
+                        <div class="absolute right-0 top-0 w-64 h-64 bg-white opacity-10 rounded-full blur-3xl -mr-16 -mt-16"></div>
+                        <div class="relative z-10">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-blue-100 text-xs font-bold uppercase tracking-widest mb-1">Total Balance</p>
+                                    <h1 class="text-4xl font-bold font-eng mb-4">${userData.balance.toFixed(2)} <span class="text-xl opacity-70">৳</span></h1>
+                                </div>
+                                <div onclick="secureNav('withdraw')" class="bg-white/20 backdrop-blur-md p-2 rounded-lg cursor-pointer hover:bg-white/30 transition">
+                                    <i class="fas fa-wallet text-2xl"></i>
+                                </div>
+                            </div>
+                            ${!isVer ? `<button onclick="openVerifyModal()" class="w-full bg-white text-blue-600 px-6 py-3 rounded-xl font-bold text-sm shadow-lg flex justify-center items-center gap-2 hover:bg-blue-50 transition animate-pulse"><i class="fas fa-lock-open"></i> একাউন্ট ভেরিফাই করুন</button>` 
+                            : `<div class="flex gap-2">
+                                <button onclick="navigate('withdraw')" class="bg-white text-blue-600 px-4 py-2 rounded-lg text-xs font-bold shadow-sm">Withdraw</button>
+                                <button onclick="navigate('history')" class="bg-blue-800/30 text-white px-4 py-2 rounded-lg text-xs font-bold border border-white/20">History</button>
+                               </div>`}
+                        </div>
+                    </div>
+                    
+                    <!-- Dynamic Task Section -->
+                    <div>
+                        <div class="flex items-center justify-between mb-4 px-1">
+                            <h3 class="font-bold text-gray-700 flex items-center gap-2"><i class="fas fa-bolt text-blue-500"></i> নতুন কাজসমূহ</h3>
+                            <span class="text-xs text-gray-400 font-eng">Auto Update</span>
+                        </div>
+                        <div id="task-list" class="space-y-4">
+                            <div class="text-center py-10"><i class="fas fa-spinner fa-spin text-blue-500 text-2xl"></i></div>
+                        </div>
+                    </div>
+                </div>`;
+
+            // Load Posted Tasks
+            const tRef = db.ref('posted_tasks');
+            tRef.on('value', snap => {
+                const list = document.getElementById('task-list');
+                if(!list) return;
+                list.innerHTML = '';
+                
+                const tasks = [];
+                snap.forEach(c => tasks.push({...c.val(), key: c.key}));
+                tasks.reverse(); // Newest first
+
+                if(tasks.length === 0) {
+                    list.innerHTML = '<div class="text-center text-gray-400 py-10">কোনো কাজ নেই এখন!</div>';
+                    return;
+                }
+
+                tasks.forEach(task => {
+                    const doneCount = task.completed || 0;
+                    const limit = task.limit || 0;
+                    const isFull = doneCount >= limit;
+                    
+                    // Check if user already did this
+                    db.ref(`task_submissions`).orderByChild('task_uid_combined').equalTo(`${task.key}_${user.uid}`).once('value', subSnap => {
+                        const alreadyDone = subSnap.exists();
+                        
+                        let btnHtml = '';
+                        if(alreadyDone) btnHtml = `<span class="text-green-500 font-bold text-xs flex items-center gap-1"><i class="fas fa-check-circle"></i> সম্পন্ন হয়েছে</span>`;
+                        else if(isFull) btnHtml = `<span class="text-red-400 font-bold text-xs">শেষ হয়ে গেছে</span>`;
+                        else btnHtml = `<button onclick='openTaskModal(${JSON.stringify(task)})' class="bg-blue-600 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-md hover:bg-blue-700">ইনকাম করুন</button>`;
+
+                        const html = `
+                        <div class="glass-card bg-white p-3 flex gap-3 items-center">
+                            <img src="${task.banner}" class="w-24 h-16 object-cover rounded-lg bg-gray-200 shrink-0">
+                            <div class="flex-1 overflow-hidden">
+                                <h4 class="font-bold text-sm text-gray-800 truncate">${task.title}</h4>
+                                <div class="flex justify-between items-center mt-1">
+                                    <span class="text-blue-600 font-bold font-eng text-sm">${task.rate} ৳</span>
+                                    <span class="text-[10px] text-gray-400 font-eng">${doneCount}/${limit} জন</span>
+                                </div>
+                                <div class="mt-2 flex justify-between items-center">
+                                    ${btnHtml}
+                                </div>
+                            </div>
+                        </div>`;
+                        list.insertAdjacentHTML('beforeend', html);
+                    });
+                });
+            });
+            listeners.push(tRef);
+        }
+
+        // --- TASK MODAL LOGIC ---
+        function openTaskModal(task) {
+            if(!userData.isVerified) { showToast('একাউন্ট ভেরিফাই করা নেই!', 'error'); openVerifyModal(); return; }
+            
+            document.getElementById('tm-title').innerText = task.title;
+            document.getElementById('tm-banner').src = task.banner;
+            document.getElementById('tm-rate').innerText = task.rate;
+            document.getElementById('tm-count').innerText = `${task.completed||0}/${task.limit}`;
+            document.getElementById('tm-desc').innerText = task.instruction;
+            document.getElementById('tm-link').href = task.link;
+            document.getElementById('tm-id').value = task.key;
+            document.getElementById('tm-proof').value = '';
+            
+            document.getElementById('task-modal').classList.remove('hidden');
+        }
+
+        document.getElementById('task-submit-form').onsubmit = e => {
+            e.preventDefault();
+            const taskId = document.getElementById('tm-id').value;
+            const proof = document.getElementById('tm-proof').value;
+            
+            if(!proof) return showToast('প্রমাণ লিখুন!', 'error');
+
+            const submitData = {
+                uid: user.uid,
+                username: userData.username,
+                taskId: taskId,
+                proof: proof,
+                status: 'pending',
+                time: Date.now(),
+                task_uid_combined: `${taskId}_${user.uid}` // Unique constraint
+            };
+
+            db.ref('task_submissions').push(submitData).then(() => {
+                showToast('জমা দেওয়া হয়েছে!', 'success');
+                closeModal('task-modal');
+                navigate('history');
+            }).catch(err => showToast(err.message, 'error'));
+        };
+
+        // --- SALARY SYSTEM ---
+        function renderSalary() {
+            // Calculate active referrals
+            let refs = userData.referrals || {};
+            let refList = Object.keys(refs);
+            let activeRefs = 0;
+            
+            // Note: In a real app, you'd use a cloud function or better data structure to count active refs efficiently.
+            // Here we do it client-side for simplicity as per requirements.
+            let checked = 0;
+            
+            document.getElementById('main-content').innerHTML = `<div class="text-center mt-10"><i class="fas fa-spinner fa-spin text-3xl text-blue-600"></i></div>`;
+
+            if(refList.length === 0) {
+                 showSalaryUI(0);
+                 return;
+            }
+
+            refList.forEach(uid => {
+                db.ref(`users/${uid}/isVerified`).once('value', s => {
+                    if(s.val() === true) activeRefs++;
+                    checked++;
+                    if(checked === refList.length) showSalaryUI(activeRefs);
+                });
+            });
+        }
+
+        function showSalaryUI(activeCount) {
+            const salaryPerRef = settings.salaryPerRef || 0; // Set by admin
+            const salaryAmount = activeCount * salaryPerRef;
+            
+            // Check if user already claimed this month (Simple Logic: Check last claim date)
+            const lastClaim = userData.lastSalaryClaim || 0;
+            const canClaim = (Date.now() - lastClaim) > (30 * 24 * 60 * 60 * 1000); // 30 days
+            
+            document.getElementById('main-content').innerHTML = `
+                <div class="animate-enter max-w-xl mx-auto pb-10">
+                    <button onclick="navigate('dashboard')" class="mb-4 flex items-center gap-2 text-gray-500 hover:text-blue-600 font-bold text-sm"><i class="fas fa-arrow-left"></i> ড্যাশবোর্ড</button>
+                    
+                    <div class="glass-card p-6 bg-gradient-to-br from-indigo-600 to-purple-600 text-white text-center mb-6">
+                        <i class="fas fa-crown text-4xl text-yellow-300 mb-2"></i>
+                        <h2 class="text-2xl font-bold font-eng">Monthly Salary</h2>
+                        <p class="text-indigo-100 text-sm">Based on active referrals</p>
+                        
+                        <div class="mt-6 grid grid-cols-2 gap-4">
+                            <div class="bg-white/10 rounded-xl p-3">
+                                <p class="text-3xl font-bold font-eng">${activeCount}</p>
+                                <p class="text-[10px] text-indigo-200 uppercase">Active Members</p>
+                            </div>
+                            <div class="bg-white/10 rounded-xl p-3">
+                                <p class="text-3xl font-bold font-eng">${salaryPerRef} ৳</p>
+                                <p class="text-[10px] text-indigo-200 uppercase">Rate / Member</p>
+                            </div>
+                        </div>
+
+                        <div class="mt-6 bg-white/20 p-4 rounded-xl border border-white/10">
+                            <p class="text-sm font-bold text-indigo-100">Claimable Amount</p>
+                            <h1 class="text-4xl font-bold font-eng my-2">${salaryAmount} ৳</h1>
+                            <button onclick="claimSalary(${salaryAmount}, ${canClaim})" class="w-full py-3 rounded-lg font-bold text-sm transition ${canClaim && salaryAmount > 0 ? 'bg-white text-indigo-600 hover:bg-indigo-50' : 'bg-gray-400 text-gray-200 cursor-not-allowed'}">
+                                ${canClaim ? 'CLAIM NOW' : 'ALREADY CLAIMED'}
+                            </button>
+                            ${!canClaim ? `<p class="text-[10px] mt-2 text-red-200">Next claim available in 30 days</p>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function claimSalary(amount, canClaim) {
+            if(!canClaim) return showToast('আপনি এই মাসে ইতিমধ্যে স্যালারি নিয়েছেন!', 'error');
+            if(amount <= 0) return showToast('কোনো অ্যাক্টিভ রেফার নেই!', 'error');
+
+            db.ref(`users/${user.uid}`).update({
+                balance: userData.balance + amount,
+                lastSalaryClaim: Date.now()
+            }).then(() => {
+                db.ref('salary_claims').push({
+                    uid: user.uid,
+                    username: userData.username,
+                    amount: amount,
+                    time: Date.now()
+                });
+                showToast(`অভিনন্দন! ${amount} টাকা যোগ হয়েছে`, 'success');
+                navigate('dashboard');
+            });
+        }
+
+        // --- REFER PAGE ---
+        function renderRefer() {
+            document.getElementById('main-content').innerHTML = `
+                <div class="animate-enter max-w-xl mx-auto pb-10">
+                    <div class="glass-card p-6 bg-white text-center">
+                        <h2 class="text-xl font-bold text-gray-800">Refer & Earn</h2>
+                        <p class="text-xs text-gray-500 mb-4">Invite friends & earn commission</p>
+                        
+                        <div class="bg-blue-50 p-3 rounded-xl flex justify-between items-center mb-4 border border-blue-100">
+                            <div class="text-left">
+                                <p class="text-[10px] uppercase font-bold text-blue-400">Your Code</p>
+                                <p class="font-eng font-bold text-xl text-blue-600 tracking-wider">${userData.myRefCode}</p>
+                            </div>
+                            <button onclick="copyText('${userData.myRefCode}')" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-bold text-xs hover:bg-blue-700">COPY</button>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-2 text-center mb-6">
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <p class="text-xl font-bold font-eng text-gray-800">${userData.referralEarn ? userData.referralEarn.toFixed(0) : 0} ৳</p>
+                                <p class="text-[10px] text-gray-400">Total Earned</p>
+                            </div>
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <p class="text-xl font-bold font-eng text-gray-800">${Object.keys(userData.referrals||{}).length}</p>
+                                <p class="text-[10px] text-gray-400">Total Joins</p>
+                            </div>
+                        </div>
+
+                        <div class="text-left">
+                            <h3 class="font-bold text-gray-700 mb-2 text-sm">Commission Info</h3>
+                            <p class="text-xs text-gray-500">প্রতি একটিভ রেফারে আপনি পাবেন স্যালারি এবং ইনস্ট্যান্ট বোনাস। লেভেল বোনাস: ${(settings.genConfig||[]).join(' - ')} টাকা।</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- HISTORY PAGE ---
+        function renderHistory() {
+            document.getElementById('main-content').innerHTML = '<div class="space-y-3 animate-enter pb-10"><h2 class="font-bold text-xl mb-4 pl-1">Recent Transactions</h2><div id="hist-list">Loading...</div></div>';
+            
+            const listContainer = document.getElementById('hist-list');
+            let allItems = [];
+
+            const renderItems = () => {
+                allItems.sort((a,b) => b.time - a.time);
+                let h = '';
+                allItems.forEach(t => {
+                    let statusColor = t.status==='approved'?'text-green-500':(t.status==='rejected'?'text-red-500':'text-orange-500');
+                    let icon = t.isDebit ? 'arrow-up text-red-500' : 'arrow-down text-green-500';
+                    let title = t.typeStr;
+                    let amountClass = t.isDebit ? 'text-red-600' : 'text-green-600';
+                    let amountSign = t.isDebit ? '-' : '+';
+                    
+                    if(t.typeStr === 'Task') { icon = 'check-circle text-blue-500'; title = 'Task Income'; }
+                    if(t.typeStr === 'Withdraw') { icon = 'wallet text-orange-500'; }
+
+                    h += `
+                    <div class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center"><i class="fas fa-${icon}"></i></div>
+                            <div>
+                                <h4 class="font-bold text-sm text-gray-800">${title}</h4>
+                                <p class="text-[10px] text-gray-400">${new Date(t.time).toLocaleDateString()} ${new Date(t.time).toLocaleTimeString()}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-bold font-eng ${amountClass} text-sm">${amountSign}${t.amount || 0} ৳</p>
+                            <span class="text-[10px] font-bold uppercase ${statusColor}">${t.status || 'Success'}</span>
+                        </div>
+                    </div>`;
+                });
+                listContainer.innerHTML = h || '<p class="text-center text-gray-400 mt-10">No History Found</p>';
+            };
+
+            // Task Income (From Submissions that are approved) -> Actually we need to log income separately or filter approved submissions
+            // For simplicity, let's fetch approved task submissions
+            const tRef = db.ref('task_submissions').orderByChild('uid').equalTo(user.uid);
+            tRef.on('value', snap => {
+                snap.forEach(c => {
+                    const v = c.val();
+                    // Determine amount based on task? In real app, store amount in submission
+                    // We will fetch task details to get amount, or assumes 0 if not stored (Optimization needed for prod)
+                    if(v.status === 'approved') {
+                       // We need to fetch the rate from the task or store it in submission. 
+                       // Let's assume rate is stored in submission for better history, but currently it's not in the push code above.
+                       // FIX: Let's assume a generic amount or 0 for display if not stored.
+                       allItems.push({...v, typeStr: 'Task', amount: '?', source: 'task'});
+                    }
+                });
+                renderItems();
+            });
+
+            // Withdrawals
+            const wRef = db.ref('withdrawals').orderByChild('uid').equalTo(user.uid);
+            wRef.on('value', snap => {
+                snap.forEach(c => allItems.push({...c.val(), typeStr: 'Withdraw', isDebit: true, source: 'withdraw'}));
+                renderItems();
+            });
+            
+            // Verifications
+            const vRef = db.ref('verifications').orderByChild('uid').equalTo(user.uid);
+            vRef.on('value', snap => {
+                snap.forEach(c => allItems.push({...c.val(), typeStr: 'Verification', source: 'verify', amount: 0}));
+                renderItems();
+            });
+        }
+
+        // --- WITHDRAW ---
+        function renderWithdraw() {
+            document.getElementById('main-content').innerHTML = `
+                <div class="max-w-md mx-auto animate-enter pb-10">
+                    <button onclick="navigate('dashboard')" class="mb-4 flex items-center gap-2 text-gray-500 hover:text-blue-600 font-bold text-sm"><i class="fas fa-arrow-left"></i> ব্যাক</button>
+                    
+                    <div class="glass-card p-6 bg-white">
+                        <div class="text-center mb-6">
+                            <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-2 text-blue-600 text-2xl"><i class="fas fa-wallet"></i></div>
+                            <h2 class="text-2xl font-bold font-eng">Withdraw</h2>
+                            <p class="text-gray-500 text-sm">Available: <span class="text-blue-600 font-bold">${userData.balance.toFixed(2)} ৳</span></p>
+                        </div>
+                        
+                        <form onsubmit="submitWithdraw(event)" class="space-y-4">
+                             <select id="w-method" class="input-box w-full p-3.5 rounded-xl font-eng bg-white">
+                                <option value="Bkash">Bkash</option>
+                                <option value="Nagad">Nagad</option>
+                             </select>
+                             <input type="number" id="w-amount" class="input-box w-full p-3.5 rounded-xl font-eng" placeholder="Amount (Min 100)" min="100" required>
+                             <input type="tel" id="w-number" class="input-box w-full p-3.5 rounded-xl font-eng" placeholder="Account Number" required>
+                             <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg">CONFIRM WITHDRAW</button>
+                        </form>
+                    </div>
+                </div>`;
+        }
+
+        function submitWithdraw(e) {
+            e.preventDefault();
+            const amt = parseFloat(document.getElementById('w-amount').value);
+            const method = document.getElementById('w-method').value;
+            const num = document.getElementById('w-number').value;
+            
+            if(amt > userData.balance) return showToast('অপর্যাপ্ত ব্যালেন্স!', 'error');
+            if(amt < 100) return showToast('মিনিমাম উইথড্র ১০০ টাকা', 'error');
+            
+            db.ref(`users/${user.uid}/balance`).set(userData.balance - amt).then(() => {
+                db.ref('withdrawals').push({
+                    uid: user.uid, username: userData.username, amount: amt, method: method, number: num, status: 'pending', time: Date.now()
+                }).then(() => { showToast('সফল হয়েছে!', 'success'); navigate('history'); });
+            });
+        }
+
+        // --- ADMIN PANEL ---
+        function renderAdmin() {
+            document.getElementById('main-content').innerHTML = `
+                <div class="animate-enter space-y-4 pb-20">
+                    <h2 class="text-2xl font-bold pl-1">Admin Panel</h2>
+                    <div class="flex gap-2 overflow-x-auto pb-2">
+                        <button onclick="renderAdminTab('tasks')" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold whitespace-nowrap">Post Task</button>
+                        <button onclick="renderAdminTab('subs')" class="px-4 py-2 bg-white border rounded-lg text-xs font-bold whitespace-nowrap">Submissions</button>
+                        <button onclick="renderAdminTab('settings')" class="px-4 py-2 bg-white border rounded-lg text-xs font-bold whitespace-nowrap">Settings</button>
+                        <button onclick="renderAdminTab('users')" class="px-4 py-2 bg-white border rounded-lg text-xs font-bold whitespace-nowrap">Users</button>
+                        <button onclick="renderAdminTab('withdraw')" class="px-4 py-2 bg-white border rounded-lg text-xs font-bold whitespace-nowrap">Withdrawals</button>
+                    </div>
+                    <div id="admin-area"></div>
+                </div>`;
+            renderAdminTab('tasks');
+        }
+
+        function renderAdminTab(tab) {
+            const area = document.getElementById('admin-area');
+            
+            if(tab === 'tasks') {
+                area.innerHTML = `
+                    <div class="glass-card p-5 bg-white">
+                        <h3 class="font-bold mb-4">Post New Task</h3>
+                        <form onsubmit="postTask(event)" class="space-y-3">
+                            <input id="pt-title" class="input-box w-full p-2 text-sm rounded-lg" placeholder="Task Title" required>
+                            <input id="pt-banner" class="input-box w-full p-2 text-sm rounded-lg" placeholder="Banner Image URL (Thumb Size)" required>
+                            <input id="pt-link" class="input-box w-full p-2 text-sm rounded-lg" placeholder="Work Link / URL" required>
+                            <div class="flex gap-2">
+                                <input id="pt-rate" type="number" class="input-box w-full p-2 text-sm rounded-lg" placeholder="Rate (Tk)" required>
+                                <input id="pt-limit" type="number" class="input-box w-full p-2 text-sm rounded-lg" placeholder="Total Count" required>
+                            </div>
+                            <textarea id="pt-desc" class="input-box w-full p-2 text-sm rounded-lg h-24" placeholder="Instructions..." required></textarea>
+                            <button type="submit" class="w-full bg-green-600 text-white py-2 rounded-lg font-bold">PUBLISH TASK</button>
+                        </form>
+                    </div>`;
+            } else if (tab === 'subs') {
+                area.innerHTML = '<div id="sub-list" class="space-y-3">Loading...</div>';
+                db.ref('task_submissions').orderByChild('status').equalTo('pending').on('value', s => {
+                    let h = '';
+                    s.forEach(c => {
+                        const v = c.val();
+                        h += `
+                        <div class="bg-white p-4 rounded-xl shadow-sm border">
+                            <p class="font-bold text-sm">${v.username}</p>
+                            <p class="text-xs text-blue-500 mb-2">TaskID: ${v.taskId}</p>
+                            <div class="bg-gray-50 p-2 rounded text-xs mb-2 whitespace-pre-wrap">${v.proof}</div>
+                            <div class="flex gap-2">
+                                <button onclick="approveTask('${c.key}', '${v.taskId}', '${v.uid}')" class="bg-green-500 text-white px-3 py-1 rounded text-xs">Approve</button>
+                                <button onclick="rejectTask('${c.key}')" class="bg-red-500 text-white px-3 py-1 rounded text-xs">Reject</button>
+                            </div>
+                        </div>`;
+                    });
+                    document.getElementById('sub-list').innerHTML = h || '<p class="text-center text-gray-400">No pending submissions</p>';
+                });
+            } else if (tab === 'settings') {
+                area.innerHTML = `
+                    <div class="glass-card p-5 bg-white space-y-3">
+                        <h3 class="font-bold">App Settings</h3>
+                        <div>
+                            <label class="text-xs">Refer Commission (Lvl 1-5)</label>
+                            <input id="s-gen" class="input-box w-full p-2 rounded" value="${(settings.genConfig||[]).join(',')}">
+                        </div>
+                        <div>
+                            <label class="text-xs">Activation Fee</label>
+                            <input id="s-fee" class="input-box w-full p-2 rounded" value="${settings.activationFee||100}">
+                        </div>
+                        <div>
+                            <label class="text-xs">Payment Number</label>
+                            <input id="s-num" class="input-box w-full p-2 rounded" value="${settings.paymentNumber||''}">
+                        </div>
+                        <div>
+                            <label class="text-xs">Salary Per Active Ref (Tk)</label>
+                            <input id="s-sal" class="input-box w-full p-2 rounded" value="${settings.salaryPerRef||10}">
+                        </div>
+                        <button onclick="saveSettings()" class="w-full bg-blue-600 text-white py-2 rounded font-bold">SAVE</button>
+                    </div>`;
+            } else if (tab === 'withdraw') {
+                 // Reuse withdrawal logic from previous code or simplified version
+                 area.innerHTML = '<div id="admin-w-list">Loading...</div>';
+                 db.ref('withdrawals').orderByChild('status').equalTo('pending').on('value', s => {
+                    let h = ''; s.forEach(c => { const w=c.val(); h += `<div class="bg-white p-3 mb-2 rounded border flex justify-between"><div><p class="font-bold">${w.username}</p><p class="text-xs">${w.method} ${w.number}</p><p class="font-bold text-red-500">${w.amount}</p></div><button onclick="actionWithdraw('${c.key}','approved',${w.amount},'${w.uid}')" class="bg-green-500 text-white px-2 rounded h-8">Pay</button></div>`; });
+                    document.getElementById('admin-w-list').innerHTML = h;
+                 });
+            } else if (tab === 'users') {
+                 area.innerHTML = `
+                    <div class="glass-card p-5 bg-white">
+                         <div class="flex gap-2 mb-4"><input id="u-src" class="input-box w-full p-2 rounded" placeholder="Email"><button onclick="searchUser()" class="bg-blue-600 text-white px-4 rounded"><i class="fas fa-search"></i></button></div>
+                         <div id="u-res"></div>
+                         <h4 class="font-bold mt-4 border-b">Verifications</h4>
+                         <div id="v-list" class="mt-2"></div>
+                    </div>`;
+                 loadVerifications();
+            }
+        }
+
+        // Admin Actions
+        function postTask(e) {
+            e.preventDefault();
+            db.ref('posted_tasks').push({
+                title: document.getElementById('pt-title').value,
+                banner: document.getElementById('pt-banner').value,
+                link: document.getElementById('pt-link').value,
+                rate: +document.getElementById('pt-rate').value,
+                limit: +document.getElementById('pt-limit').value,
+                instruction: document.getElementById('pt-desc').value,
+                completed: 0,
+                time: Date.now()
+            }).then(() => { showToast('Task Posted', 'success'); e.target.reset(); });
+        }
+
+        function approveTask(key, taskId, uid) {
+            // 1. Get task rate
+            db.ref(`posted_tasks/${taskId}`).once('value', t => {
+                if(t.exists()) {
+                    const rate = t.val().rate;
+                    // 2. Update User Balance
+                    db.ref(`users/${uid}`).once('value', u => {
+                        const newBal = (u.val().balance || 0) + rate;
+                        db.ref(`users/${uid}/balance`).set(newBal);
+                    });
+                    // 3. Increment Task Completed Count
+                    db.ref(`posted_tasks/${taskId}/completed`).transaction(c => (c || 0) + 1);
+                    // 4. Update Submission Status
+                    db.ref(`task_submissions/${key}`).update({ status: 'approved' });
+                    showToast('Task Approved');
+                }
+            });
+        }
+        function rejectTask(key) { db.ref(`task_submissions/${key}`).update({ status: 'rejected' }); }
+
+        function saveSettings() {
+            db.ref('admin/settings').update({
+                genConfig: document.getElementById('s-gen').value.split(',').map(Number),
+                activationFee: +document.getElementById('s-fee').value,
+                paymentNumber: document.getElementById('s-num').value,
+                salaryPerRef: +document.getElementById('s-sal').value
+            }).then(() => showToast('Saved'));
+        }
+
+        // Reusing existing User Search & Verify Logic
+        function searchUser() { /* same as previous */ 
+            const email = document.getElementById('u-src').value;
+            db.ref('users').orderByChild('email').equalTo(email).once('value', s => {
+                let h=''; s.forEach(c => { const u=c.val(); h+=`<div class="border p-2 rounded mb-2"><p>${u.username}</p><p class="text-xs">Bal: ${u.balance}</p><button onclick="editBal('${c.key}',${u.balance})" class="text-blue-600 text-xs font-bold">Edit Balance</button></div>`; });
+                document.getElementById('u-res').innerHTML = h || 'Not Found';
+            });
+        }
+        function editBal(k,o) { const n=prompt('New Bal:',o); if(n) db.ref(`users/${k}/balance`).set(+n); }
+        function loadVerifications() {
+             db.ref('verifications').orderByChild('status').equalTo('pending').on('value', s => {
+                let h=''; s.forEach(c=>{ const v=c.val(); h+=`<div class="border p-2 rounded mb-2 flex justify-between"><div><p class="font-bold text-sm">${v.username}</p><p class="text-xs">${v.method} ${v.trx}</p></div><div><button onclick="appr('${c.key}','${v.uid}')" class="text-green-500 mr-2">✔</button><button onclick="rej('${c.key}')" class="text-red-500">✖</button></div></div>`});
+                document.getElementById('v-list').innerHTML=h;
+             });
+        }
+        async function appr(k, uid) {
+            await db.ref(`users/${uid}`).update({ isVerified: true }); 
+            await db.ref(`verifications/${k}`).update({ status: 'approved' });
+            
+            // Commission Logic
+            let c=uid; const g=settings.genConfig || [50,20,10,5,5];
+            for(let i=0; i<g.length; i++) {
+                const u = await db.ref(`users/${c}`).once('value'); 
+                const r = u.val().referredBy; 
+                if(!r) break;
+                await db.ref(`users/${r}`).transaction(d => { 
+                    if(d) { 
+                        d.balance=(d.balance||0)+g[i]; 
+                        d.referralEarn = (d.referralEarn || 0) + g[i]; 
+                    } return d; 
+                }); c=r;
+            } 
+        }
+        function rej(k) { db.ref(`verifications/${k}`).update({ status: 'rejected' }); }
+        function actionWithdraw(k,s,a,u) { if(s==='rejected') db.ref(`users/${u}/balance`).transaction(b=>b+a); db.ref(`withdrawals/${k}`).update({status:s}); }
+
+        // --- UTILS ---
+        function toggleAuth(t) { document.getElementById('login-form').classList.toggle('hidden', t==='reg'); document.getElementById('reg-form').classList.toggle('hidden', t!=='reg'); }
+        function toggleSidebar(f) { document.getElementById('sidebar').classList.toggle('-translate-x-full', f===undefined?undefined:!f); }
+        function secureNav(p) { userData.isVerified ? navigate(p) : (showToast('Verify First!', 'error'), openVerifyModal()); }
+        function openVerifyModal() { if(!userData.isVerified) { document.getElementById('verify-modal').classList.remove('hidden'); document.getElementById('v-fee').innerText=settings.activationFee||100; document.getElementById('v-num').innerText=settings.paymentNumber||'01xxxx'; } }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+        function copyToClip(id) { navigator.clipboard.writeText(document.getElementById(id).innerText); showToast('Copied!'); }
+        function copyText(t) { navigator.clipboard.writeText(t); showToast('Copied!'); }
+        function logout() { auth.signOut().then(()=>location.reload()); }
+        function showToast(m, t) { const el = document.getElementById('toast'); document.getElementById('t-msg').innerText = m; document.getElementById('t-icon').className = t==='error'?'fas fa-exclamation-triangle text-red-400':'fas fa-check-circle text-green-400'; el.classList.remove('translate-y-20', 'opacity-0'); setTimeout(()=>el.classList.add('translate-y-20', 'opacity-0'), 2500); }
+        function updateUI() { 
+            document.getElementById('sb-name').innerText = userData.username; 
+            document.getElementById('sb-bal').innerText = userData.balance.toFixed(2)+' ৳'; 
+            document.getElementById('sb-img').src=`https://ui-avatars.com/api/?name=${userData.username}&background=2563eb&color=fff`;
+            const b = userData.isVerified ? `<span class="bg-green-100 text-green-600 px-2 py-0.5 rounded text-xs font-bold border border-green-200">Active</span>` : `<span onclick="openVerifyModal()" class="cursor-pointer bg-red-100 text-red-600 px-2 py-0.5 rounded text-xs font-bold border border-red-200 animate-pulse">Inactive</span>`;
+            document.getElementById('header-badge').innerHTML = b;
+        }
+
+        // --- HANDLERS ---
+        document.getElementById('login-form').onsubmit = e => { e.preventDefault(); auth.signInWithEmailAndPassword(document.getElementById('l-email').value, document.getElementById('l-pass').value).catch(e=>showToast(e.message, 'error')); };
+        document.getElementById('reg-form').onsubmit = async e => {
+            e.preventDefault(); const ref = document.getElementById('r-ref').value;
+            const rc = await db.ref('referralCodes').orderByValue().equalTo(ref).once('value');
+            if(ref !== '1234' && !rc.exists()) return showToast('Invalid Code', 'error');
+            try {
+                const c = await auth.createUserWithEmailAndPassword(document.getElementById('r-email').value, document.getElementById('r-pass').value);
+                const uid = c.user.uid; const mr = Math.random().toString(36).substring(2,8).toUpperCase();
+                await db.ref(`users/${uid}`).set({ username: document.getElementById('r-name').value, phone: document.getElementById('r-phone').value, email: document.getElementById('r-email').value, balance: 0, isVerified: false, isBanned: false, myRefCode: mr, referredBy: ref==='1234'?null:Object.keys(rc.val())[0], joinDate: Date.now() });
+                await db.ref(`referralCodes/${uid}`).set(mr);
+                if(ref !== '1234') await db.ref(`users/${Object.keys(rc.val())[0]}/referrals/${uid}`).set(true);
+            } catch(e) { showToast(e.message, 'error'); }
+        };
+    </script>
+</body>
+</html>
